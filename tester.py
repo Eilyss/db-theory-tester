@@ -4,6 +4,7 @@ from typing import Optional
 from grader import Grader
 from ckey_grader import CKeyGrader
 from bcnf_grader import BCNFGrader
+from tnf_grader import TNFGrader
 import random
 import constants
 
@@ -12,7 +13,9 @@ class Tester:
     def __init__(self):
         self.graders: dict[str, Grader] = {
             "CKEY": CKeyGrader(),
-            "BCNF": BCNFGrader()
+            "BCNF": BCNFGrader(),
+            "3NF": TNFGrader(),
+
         }
         self.current_grader: Optional[Grader] = None
         self.relation: RelationSchema

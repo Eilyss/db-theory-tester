@@ -5,10 +5,7 @@ import re
 
 class BCNFGrader(Grader):
     def get_question(self) -> str:
-        return (
-            'Give a lossless BCNF decomposition of the provided relation shema.\n'
-            'If the relation schema is already in BCNF, input "N/A"\n'
-        )
+        return "Provide a lossless BCNF decomposition (or 'N/A' if already in BCNF)"
 
     def check(self, user_input: str, relation: RelationSchema) -> tuple[bool, str]:
         """Validate a BCNF decomposition (or 'N/A' if already in BCNF)."""

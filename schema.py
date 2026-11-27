@@ -188,12 +188,6 @@ class RelationSchema:
                 return False
         return True
 
-    def get_schema_string(self) -> str:
-        return (
-            f"Attributes:     {mask_to_str(self.attrs_mask, self.universe)}\n"
-            f"Dependencies:   {self.fds.format(self.universe)}\n"
-        )
-
     def get_candidate_key_string(self) -> str:
         return ", ".join(mask_to_str(k, self.universe) for k in self.candidate_keys())
     

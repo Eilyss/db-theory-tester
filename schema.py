@@ -135,6 +135,81 @@ class RelationSchema:
         fds = DependencySet([FunctionalDependency(det, dpd) for det, dpd in det_map.items()])
         return RelationSchema(universe, fds)
 
+    def decompose_bcnf(self) -> list[int]:
+        """Generates a lossless BCNF decomposition as a list of attribute bitmasks."""
+        tables = [self.attrs_mask]
+        result: list[int] = []
+
+        while tables:
+            curr_mask = tables.pop()
+            violation = self._find_bcnf_violation(curr_mask)
+
+            if violation is None:
+                result.append(curr_mask)
+            else:
+                x_mask, x_plus_sub = violation
+                # Split into R1 = X+ (within curr_mask) and R2 = R - (X+ - X)
+                r1 = x_plus_sub
+                r2 = curr_mask & ~(x_plus_sub & ~x_mask)
+                tables.append(r2)
+                tables.append(r1)
+
+        return result
+
+    def _find_bcnf_violation(self, sub_mask: int) -> tuple[int, int] | None:
+        """Returns (X, X+_sub) for the first BCNF violation in sub_mask, or None."""
+        sub_bits = [i for i in range(len(self.universe)) if (sub_mask >> i) & 1]
+        n = len(sub_bits)
+
+        # Check smaller subsets first to produce cleaner decompositions
+        for size in range(1, n):
+            for combo in combinations(sub_bits, size):
+                x_mask = 0
+                for bit in combo:
+                    x_mask |= 1 << bit
+
+                x_plus_sub = self.fds.closure(x_mask) & sub_mask
+                if x_plus_sub != x_mask and x_plus_sub != sub_mask:
+                    return x_mask, x_plus_sub
+
+        return None
+
+    def decompose_3nf(self) -> list[int]:
+        """Generates a lossless, dependency-preserving 3NF decomposition using Bernstein's synthesis."""
+        if self.is_3nf():
+            return [self.attrs_mask]
+
+        min_cover = self.fds.minimal_cover()
+
+        # 1. Group FDs in the minimal cover by identical LHS (determinant)
+        grouped: dict[int, int] = {}
+        for fd in min_cover.fds:
+            grouped[fd.det] = grouped.get(fd.det, 0) | fd.dpd
+
+        # 2. Create one relation (X U Y) for each grouped FD X -> Y
+        tables: list[int] = [det | dpd for det, dpd in grouped.items()]
+
+        # 3. Ensure at least one table contains a candidate key (guarantees lossless join)
+        keys = self.candidate_keys()
+        has_key = any(
+            any((table & key) == key for key in keys)
+            for table in tables
+        )
+        if not has_key and keys:
+            tables.append(keys[0])
+
+        # 4. Remove redundant tables that are subsets of another table
+        filtered: list[int] = []
+        for i, t1 in enumerate(tables):
+            is_subset = any(
+                i != j and (t1 & t2) == t1 and (t1 != t2 or i > j)
+                for j, t2 in enumerate(tables)
+            )
+            if not is_subset:
+                filtered.append(t1)
+
+        return filtered
+    
     def candidate_keys(self) -> list[int]:
         """Finds all candidate keys using level-wise search with superset pruning."""
         n = len(self.universe)

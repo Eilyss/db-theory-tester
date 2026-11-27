@@ -3,6 +3,7 @@ from utils import mask_to_str
 from typing import Optional
 from grader import Grader
 from ckey_grader import CKeyGrader
+from bcnf_grader import BCNFGrader
 import random
 import constants
 
@@ -10,7 +11,8 @@ import constants
 class Tester:
     def __init__(self):
         self.graders: dict[str, Grader] = {
-            "CKEY": CKeyGrader()
+            "CKEY": CKeyGrader(),
+            "BCNF": BCNFGrader()
         }
         self.current_grader: Optional[Grader] = None
         self.relation: RelationSchema

@@ -20,7 +20,7 @@ def print_question(no: int) -> None:
 
 def main() -> int:
     tester = Tester()
-    tester.set_mode("3NF")
+    tester.set_mode("MC")
     for i in range(constants.RUNS):
         print_question(i + 1)
         print(tester.get_question())

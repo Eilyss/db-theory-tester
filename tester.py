@@ -5,6 +5,7 @@ from grader import Grader
 from ckey_grader import CKeyGrader
 from bcnf_grader import BCNFGrader
 from tnf_grader import TNFGrader
+from mc_grader import MinimalCoverGrader
 import random
 import constants
 
@@ -13,6 +14,7 @@ class Tester:
     def __init__(self):
         self.graders: dict[str, Grader] = {
             "CKEY": CKeyGrader(),
+            "MC": MinimalCoverGrader(),
             "BCNF": BCNFGrader(),
             "3NF": TNFGrader(),
 

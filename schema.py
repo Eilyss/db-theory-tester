@@ -1,36 +1,11 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from itertools import combinations
+from utils import mask_to_str, generate_random_bits
+from constants import DEPENDENCY_RATIO, DETERMINANT_RATIO
 import math
 import random
 import string
-import re
-
-DET_RATIO = 0.5
-DEP_RATIO = 0.3
-
-
-def mask_to_str(mask: int, universe: str) -> str:
-    """Helper to decode an integer bitmask into a formatted set string."""
-    attrs = [universe[i] for i in range(len(universe)) if (mask >> i) & 1]
-    return f"{{{', '.join(attrs)}}}"
-
-def str_to_mask(input_str: str, universe: str) -> int:
-    """Encode a set string into a bitmask, ignoring character order and commas."""
-    cleaned = input_str.strip("{}").replace(",", "").replace(" ", "").upper()
-    mask = 0
-    for char in cleaned:
-        mask |= 1 << universe.index(char)
-    return mask
-
-
-def generate_random_bits(size: int, count: int) -> int:
-    """Generates a random bitmask of `size` bits with `count` bits set to 1."""
-    positions = random.sample(range(size), count)
-    mask = 0
-    for pos in positions:
-        mask |= (1 << pos)
-    return mask
 
 
 @dataclass(frozen=True)
@@ -141,13 +116,13 @@ class RelationSchema:
         det_map: dict[int, int] = {}
 
         for _ in range(fd_count):
-            det_count = min(1 + math.floor(math.log(random.random()) / math.log(DET_RATIO)), attr_count - 1)
+            det_count = min(1 + math.floor(math.log(random.random()) / math.log(DETERMINANT_RATIO)), attr_count - 1)
             det = generate_random_bits(size=attr_count, count=det_count)
             while det in det_map:
-                det_count = min(1 + math.floor(math.log(random.random()) / math.log(DET_RATIO)), attr_count - 1)
+                det_count = min(1 + math.floor(math.log(random.random()) / math.log(DETERMINANT_RATIO)), attr_count - 1)
                 det = generate_random_bits(size=attr_count, count=det_count)
 
-            dpd_count = min(1 + math.floor(math.log(random.random()) / math.log(DEP_RATIO)), attr_count)
+            dpd_count = min(1 + math.floor(math.log(random.random()) / math.log(DEPENDENCY_RATIO)), attr_count)
             dpd = generate_random_bits(size=attr_count, count=dpd_count)
 
             # Enforce non-triviality (Y not a subset of X)
@@ -231,60 +206,6 @@ class RelationSchema:
             f"Candidate Keys: [{keys_str}]\n"
             f"Normal Forms:   3NF={self.is_3nf()}, BCNF={self.is_bcnf()}"
         )
-
-
-def check_candidate_keys(user_input: str, relation: RelationSchema) -> tuple[bool, str]:
-    """Validate user's candidate keys and return (is_correct, feedback_message)."""
-    cleaned = user_input.strip()
-    if (cleaned.startswith("{") and cleaned.endswith("}")) or (
-        cleaned.startswith("[") and cleaned.endswith("]")
-    ):
-        cleaned = cleaned[1:-1].strip()
-
-    if not cleaned:
-        return False, "No candidate keys provided."
-
-    # 1. Extract explicit sets "{A, B}" AND standalone attributes "C"
-    # Matches either "{...}" or standalone characters between commas
-    tokens = re.findall(r"\{[^{}]*\}|[^,\s{}[\]]+", cleaned)
-
-    # Check for leftover invalid syntax (e.g., unmatched braces)
-    leftover = re.sub(r"\{[^{}]*\}|[^,\s{}[\]]+", "", cleaned).replace(",", "").strip()
-    if leftover:
-        return False, "Invalid syntax. Format keys like {{A, B}, {C}} or [{A, B}, C]."
-
-    # 2. Convert each token into a bitmask
-    user_masks: set[int] = set()
-    try:
-        for token in tokens:
-            mask = str_to_mask(token, relation.universe)
-            if mask == 0:
-                return False, "An empty set {} cannot be a candidate key."
-            if (mask & ~relation.attrs_mask) != 0:
-                return False, f"Invalid attribute in {token} (not in this relation)."
-            user_masks.add(mask)
-    except ValueError:
-        return False, "One or more attributes do not exist in the universe."
-
-    actual_keys = set(relation.candidate_keys())
-    if user_masks == actual_keys:
-        return True, "Correct! You found all candidate keys."
-
-    # 3. Diagnose specific mistakes for helpful feedback
-    feedback: list[str] = []
-
-    for mask in user_masks - actual_keys:
-        key_str = mask_to_str(mask, relation.universe)
-        if relation.fds.closure(mask) != relation.attrs_mask:
-            feedback.append(f"{key_str} is not a superkey (does not determine all attributes).")
-        else:
-            feedback.append(f"{key_str} is a superkey, but not minimal (contains redundant attributes).")
-
-    missing = actual_keys - user_masks
-    if missing:
-        feedback.append(f"You are missing {len(missing)} candidate key(s).")
-
-    return False, " ".join(feedback)
 
 if __name__ == "__main__":
     schema = RelationSchema.generate_random(attr_count=5, fd_count=4)
